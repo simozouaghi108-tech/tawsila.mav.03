@@ -1,0 +1,1452 @@
+﻿<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TAWSILA.ma</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
+
+  <!-- Leaflet -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;800;900&display=swap');
+    body { font-family: 'Tajawal', sans-serif; scroll-behavior: smooth; }
+    .hero-bg { background: linear-gradient(135deg, #c1272d 0%, #006233 100%); }
+    .soft-shadow { box-shadow: 0 12px 30px rgba(0,0,0,.08); }
+    .ring-focus:focus { outline: none; box-shadow: 0 0 0 4px rgba(193,39,45,.15); border-color: #c1272d; }
+    .pill{ font-size: 11px; padding: 4px 10px; border-radius: 999px; border:1px solid #eee; font-weight: 800; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; }
+
+    #map { height: 240px; border-radius: 1.5rem; overflow: hidden; }
+    @media (min-width: 1024px){ #map { height: 320px; } }
+
+    .map-wrap { position: relative; }
+    .map-wrap.map-fullscreen{
+      position: fixed; inset: 0; z-index: 9999;
+      background: rgba(255,255,255,.98);
+      padding: 12px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .map-wrap.map-fullscreen #map{ height: calc(100vh - 90px); border-radius: 18px; }
+    .map-full-topbar{ display:none; }
+    .map-wrap.map-fullscreen .map-full-topbar{
+      display:flex; align-items:center; justify-content:space-between; gap: 10px;
+      padding: 10px 12px; border: 1px solid #eee; border-radius: 16px; background: #fff;
+      box-shadow: 0 10px 25px rgba(0,0,0,.06);
+    }
+    .map-fab{
+      position:absolute; top: 10px; right: 10px; z-index: 500;
+      display:flex; gap:8px;
+    }
+    .fab-btn{
+      background:#111; color:#fff; border:none; border-radius: 14px;
+      padding: 10px 12px; font-weight: 900; font-size: 12px;
+      box-shadow: 0 10px 22px rgba(0,0,0,.15);
+      cursor:pointer;
+    }
+    .fab-btn.secondary{
+      background:#fff; color:#111; border:1px solid #eee;
+      box-shadow: 0 10px 22px rgba(0,0,0,.08);
+    }
+
+    .auto-box{ position: relative; }
+    .auto-list{
+      position:absolute; top: calc(100% + 6px); right: 0; left: 0;
+      background:#fff; border:1px solid #eee; border-radius: 14px;
+      box-shadow: 0 18px 30px rgba(0,0,0,.10);
+      overflow:hidden; z-index: 999;
+      max-height: 260px; overflow-y:auto; display:none;
+    }
+    .auto-item{ padding: 10px 12px; cursor:pointer; border-bottom:1px solid #f3f3f3; }
+    .auto-item:hover{ background:#f8fafc; }
+    .auto-item b{ display:block; font-size: 13px; color:#111; }
+    .auto-item span{ display:block; font-size: 11px; color:#6b7280; margin-top:2px; }
+
+    .lock-overlay{
+      position:absolute; inset:0; background: rgba(255,255,255,.92);
+      border-radius: 1.5rem; z-index: 50;
+      display:none; padding: 18px; align-items:center; justify-content:center; text-align:center;
+      backdrop-filter: blur(6px);
+    }
+    .lock-overlay.show{ display:flex; }
+
+    .table-wrap{ overflow:auto; border-radius: 16px; border:1px solid #eee; }
+    table{ width:100%; border-collapse: collapse; min-width: 980px; }
+    th,td{ padding: 10px 12px; border-bottom:1px solid #f2f2f2; text-align: start; font-size: 12px; vertical-align: top; }
+    th{ background:#fafafa; position: sticky; top: 0; z-index: 1; }
+    .role-card{ box-shadow: 0 20px 50px rgba(0,0,0,.16); }
+    .btn{ border-radius: 16px; padding: 10px 12px; font-weight: 900; }
+  </style>
+</head>
+
+<body class="bg-gray-50 text-gray-900">
+
+  <!-- ROLE PICK MODAL -->
+  <div id="roleModal" class="fixed inset-0 bg-black/60 hidden items-center justify-center z-[200] p-4 backdrop-blur-sm">
+    <div class="bg-white p-7 rounded-[2rem] max-w-md w-full role-card">
+      <div class="text-center mb-5">
+        <div class="w-16 h-16 rounded-full bg-gray-100 text-gray-900 flex items-center justify-center mx-auto text-2xl mb-3">
+          <i class="fas fa-user-check"></i>
+        </div>
+        <div class="text-2xl font-extrabold text-gray-900">مرحبا 👋</div>
+        <div class="text-sm text-gray-500 mt-1">اختار: واش نتا <b>سائق</b> ولا <b>زبون</b>؟</div>
+      </div>
+
+      <div class="grid grid-cols-1 gap-3">
+        <button id="pickCustomer" class="w-full bg-gray-900 text-white py-4 rounded-2xl font-extrabold text-lg hover:opacity-90 transition">
+          <i class="fas fa-person-walking ml-2"></i> أنا زبون
+        </button>
+        <button id="pickDriver" class="w-full bg-red-600 text-white py-4 rounded-2xl font-extrabold text-lg hover:bg-red-700 transition">
+          <i class="fas fa-car-side ml-2"></i> أنا سائق
+        </button>
+      </div>
+
+      <div class="text-[11px] text-gray-400 mt-4 text-center">
+        * تقدر تبدّل الدور من زر "تبديل الدور" فالفوتر.
+      </div>
+    </div>
+  </div>
+
+  <!-- ADMIN MODAL -->
+  <div id="adminModal" class="fixed inset-0 bg-black/60 hidden items-center justify-center z-[210] p-4 backdrop-blur-sm">
+    <div class="bg-white rounded-[2rem] max-w-5xl w-full role-card overflow-hidden">
+      <div class="p-5 border-b flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-2xl bg-gray-900 text-white flex items-center justify-center">
+            <i class="fas fa-shield-halved"></i>
+          </div>
+          <div>
+            <div class="font-extrabold text-lg">لوحة الإدارة</div>
+            <div class="text-xs text-gray-500">كتشوف السائقين من أي متصفح + تفعيل 7 أيام</div>
+          </div>
+        </div>
+        <button id="adminClose" class="px-4 py-2 rounded-2xl border font-extrabold hover:bg-gray-50">
+          إغلاق <i class="fas fa-xmark mr-1"></i>
+        </button>
+      </div>
+
+      <div class="p-5">
+        <div id="adminLoginBox" class="max-w-md mx-auto bg-gray-50 border rounded-3xl p-5">
+          <div class="font-extrabold mb-2">تسجيل الدخول</div>
+          <div class="text-xs text-gray-500 mb-3">دخل كلمة السر ديال Admin</div>
+          <input id="adminPass" type="password" class="w-full border-2 border-gray-100 p-3 rounded-2xl ring-focus" placeholder="Password">
+          <button id="adminLoginBtn" class="w-full mt-3 bg-gray-900 text-white py-3 rounded-2xl font-extrabold hover:opacity-90">
+            دخول
+          </button>
+          <p id="adminLoginErr" class="hidden mt-2 text-sm font-extrabold text-red-600"></p>
+        </div>
+
+        <div id="adminPanel" class="hidden">
+          <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-4">
+            <div class="flex gap-2 flex-wrap">
+              <button data-tab="all" class="adminTab btn border bg-white hover:bg-gray-50">الكل</button>
+              <button data-tab="pending" class="adminTab btn border bg-white hover:bg-gray-50">بانتظار الوصل</button>
+              <button data-tab="active" class="adminTab btn border bg-white hover:bg-gray-50">مفعّلين</button>
+              <button data-tab="expired" class="adminTab btn border bg-white hover:bg-gray-50">منتهيين</button>
+            </div>
+            <div class="flex gap-2">
+              <button id="adminRefreshBtn" class="btn border bg-white hover:bg-gray-50">
+                تحديث <i class="fas fa-rotate mr-1"></i>
+              </button>
+              <button id="adminLogoutBtn" class="btn border bg-white hover:bg-gray-50">
+                خروج <i class="fas fa-right-from-bracket mr-1"></i>
+              </button>
+            </div>
+          </div>
+
+          <div class="grid md:grid-cols-3 gap-3 mb-4">
+            <div class="bg-gray-50 border rounded-3xl p-4">
+              <div class="text-xs text-gray-500 font-extrabold">إجمالي السائقين</div>
+              <div id="kpiTotal" class="text-2xl font-extrabold mt-1">—</div>
+            </div>
+            <div class="bg-gray-50 border rounded-3xl p-4">
+              <div class="text-xs text-gray-500 font-extrabold">مفعّلين الآن</div>
+              <div id="kpiActive" class="text-2xl font-extrabold mt-1">—</div>
+            </div>
+            <div class="bg-gray-50 border rounded-3xl p-4">
+              <div class="text-xs text-gray-500 font-extrabold">بانتظار الوصل</div>
+              <div id="kpiPending" class="text-2xl font-extrabold mt-1">—</div>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>السائق</th>
+                  <th>الهاتف</th>
+                  <th>CIN</th>
+                  <th>المدينة/الحي</th>
+                  <th>المركبة</th>
+                  <th>الحالة</th>
+                  <th>الاشتراك</th>
+                  <th>أوامر</th>
+                </tr>
+              </thead>
+              <tbody id="adminRows"></tbody>
+            </table>
+          </div>
+
+          <p class="text-[11px] text-gray-500 mt-3">
+            * زر "تفعيل 7 أيام" كيدير <span class="mono">subExpiresAt = الآن + 7 أيام</span> وكيرجع كيبان فكل المتصفحات.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- NAV -->
+  <nav class="bg-white/90 backdrop-blur shadow-sm sticky top-0 z-50">
+    <div class="container mx-auto px-4 py-4 flex justify-between items-center gap-3">
+      <div class="flex items-center gap-3">
+        <h1 class="text-2xl font-black text-red-600 tracking-tighter select-none">
+          TAWSILA<span class="text-green-600">.ma</span>
+        </h1>
+        <span id="apiPill" class="hidden sm:inline-block text-[11px] px-3 py-1 rounded-full border bg-gray-50 text-gray-600">
+          API: —
+        </span>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <a id="navInstagram" href="#" target="_blank" class="w-9 h-9 rounded-full border flex items-center justify-center hover:bg-gray-50" title="Instagram">
+          <i class="fab fa-instagram"></i>
+        </a>
+        <a id="navFacebook" href="#" target="_blank" class="w-9 h-9 rounded-full border flex items-center justify-center hover:bg-gray-50" title="Facebook">
+          <i class="fab fa-facebook"></i>
+        </a>
+
+        <button id="adminBtn" class="px-4 py-2 rounded-full border font-extrabold text-xs hover:bg-gray-50" title="Admin">
+          <i class="fas fa-shield-halved ml-1"></i> Admin
+        </button>
+
+        <a href="#register" id="goRegister"
+           class="bg-red-600 text-white px-5 py-2 rounded-full font-extrabold text-sm hover:bg-red-700 transition">
+          سجل سائق
+        </a>
+      </div>
+    </div>
+  </nav>
+
+  <!-- HERO -->
+  <header class="hero-bg text-white py-12 px-4 text-center">
+    <h2 class="text-3xl md:text-5xl font-black mb-3">أكبر منصة لربط السائقين بالركاب</h2>
+    <p class="text-lg opacity-90 mb-6">الآن السائقين كيبانو عند الزبناء فـ أي متصفح (Google Sheets)</p>
+
+    <div class="max-w-4xl mx-auto grid sm:grid-cols-3 gap-3 text-sm">
+      <div class="bg-white/10 border border-white/15 rounded-2xl p-4">
+        <div class="font-black mb-1"><i class="fas fa-users ml-2"></i>سائقين جدد وقدامى</div>
+        <div class="opacity-90">مزامنة مباشرة</div>
+      </div>
+      <div class="bg-white/10 border border-white/15 rounded-2xl p-4">
+        <div class="font-black mb-1"><i class="fas fa-shield-halved ml-2"></i>Admin من أي مكان</div>
+        <div class="opacity-90">تفعيل 7 أيام</div>
+      </div>
+      <div class="bg-white/10 border border-white/15 rounded-2xl p-4">
+        <div class="font-black mb-1"><i class="fas fa-map-location-dot ml-2"></i>خريطة</div>
+        <div class="opacity-90">موقع السائق اختياري</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN -->
+  <main class="container mx-auto px-4 py-10 grid lg:grid-cols-3 gap-8">
+
+    <!-- REGISTER (Driver) -->
+    <section id="register" class="relative lg:col-span-1 bg-white p-6 rounded-3xl soft-shadow border border-gray-100 h-fit">
+      <h3 class="text-xl font-black mb-2 flex items-center gap-2">
+        <i class="fas fa-id-card text-red-600"></i> تسجيل سائق جديد
+      </h3>
+
+      <div id="formNote" class="hidden mb-4 text-sm p-3 rounded-2xl border"></div>
+
+      <div id="driverLockOverlay" class="lock-overlay">
+        <div class="max-w-sm">
+          <div class="w-14 h-14 rounded-full bg-red-100 text-red-600 flex items-center justify-center mx-auto text-2xl mb-3">
+            <i class="fas fa-lock"></i>
+          </div>
+          <div class="font-black text-gray-800 text-lg mb-2">الاشتراك منتهي</div>
+          <div class="text-gray-600 text-sm mb-4">
+            خاصك تشحن <b>300 درهم</b> باش يتفعّل الحساب <b>7 أيام</b>.
+          </div>
+          <button id="lockRechargeBtn" class="w-full bg-gray-900 text-white py-3 rounded-xl font-black hover:opacity-90 transition">
+            <i class="fab fa-whatsapp ml-1"></i> إرسال الوصل للإدارة
+          </button>
+        </div>
+      </div>
+
+      <div class="space-y-4">
+        <div>
+          <label class="text-xs font-black text-gray-500">الإسم الكامل</label>
+          <input type="text" id="driverName" class="w-full border-2 border-gray-100 p-3 rounded-xl ring-focus"
+                 placeholder="مثال: محمد العلوي" autocomplete="name"/>
+          <p id="nameErr" class="hidden mt-1 text-xs text-red-600 font-black"></p>
+        </div>
+
+        <div>
+          <label class="text-xs font-black text-gray-500">نوع المركبة</label>
+          <select id="vehicleType" class="w-full border-2 border-gray-100 p-3 rounded-xl ring-focus">
+            <option value="سيارة">سيارة</option>
+            <option value="دراجة">دراجة نارية</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="text-xs font-black text-gray-500">المدينة</label>
+          <input id="driverCityInput" list="citiesList"
+                 class="w-full border-2 border-gray-100 p-3 rounded-xl ring-focus"
+                 placeholder="كتب اسم المدينة..." autocomplete="off"/>
+          <p id="cityErr" class="hidden mt-1 text-xs text-red-600 font-black"></p>
+        </div>
+
+        <div class="auto-box">
+          <label class="text-xs font-black text-gray-500">الحي / الشارع / الزقاق</label>
+          <input id="driverAreaInput" class="w-full border-2 border-gray-100 p-3 rounded-xl ring-focus"
+                 placeholder="مثال: المعاريف / شارع محمد الخامس..." autocomplete="off"/>
+          <div id="driverAreaList" class="auto-list"></div>
+          <p id="areaErr" class="hidden mt-1 text-xs text-red-600 font-black"></p>
+        </div>
+
+        <div>
+          <label class="text-xs font-black text-gray-500">رقم الهاتف</label>
+          <input type="tel" id="driverPhone" class="w-full border-2 border-gray-100 p-3 rounded-xl ring-focus text-left"
+                 dir="ltr" inputmode="tel" autocomplete="tel" placeholder="مثال: 0612345678"/>
+          <p id="phoneErr" class="hidden mt-1 text-xs text-red-600 font-black"></p>
+        </div>
+
+        <div>
+          <label class="text-xs font-black text-gray-500">رقم البطاقة الوطنية (CIN)</label>
+          <input type="text" id="driverCIN" class="w-full border-2 border-gray-100 p-3 rounded-xl ring-focus text-left uppercase"
+                 dir="ltr" autocomplete="off" placeholder="مثال: AB123456"/>
+          <p class="text-[10px] text-gray-400 mt-1">* CIN ما كيبانش للزبون، غير للإدارة/التفعيل.</p>
+          <p id="cinErr" class="hidden mt-1 text-xs text-red-600 font-black"></p>
+        </div>
+
+        <div class="bg-gray-50 p-4 rounded-2xl border border-gray-200">
+          <div class="flex items-center justify-between gap-3">
+            <div>
+              <p class="text-xs font-black text-gray-600">موقع السائق (اختياري)</p>
+              <p id="driverLocText" class="text-[11px] text-gray-500 mt-1">باش يبان للزبون القريب منك، فعّل موقعك.</p>
+            </div>
+            <button id="driverLocBtn" class="bg-white border px-3 py-2 rounded-xl text-xs font-black hover:bg-gray-100 transition">
+              <i class="fas fa-location-crosshairs ml-1"></i> استعمال موقعي
+            </button>
+          </div>
+        </div>
+
+        <div class="bg-gray-50 p-4 rounded-2xl border border-dashed border-gray-200">
+          <p class="text-xs text-gray-500 mb-2 font-black">طرق الأداء المقبولة لديك:</p>
+          <div class="flex flex-wrap gap-2 text-xs">
+            <label class="bg-white px-3 py-1 rounded-full border shadow-sm cursor-pointer select-none">
+              <input type="checkbox" class="payMethod ml-1" value="Cash Plus" checked> Cash Plus
+            </label>
+            <label class="bg-white px-3 py-1 rounded-full border shadow-sm cursor-pointer select-none">
+              <input type="checkbox" class="payMethod ml-1" value="CIH Bank"> CIH Bank
+            </label>
+            <label class="bg-white px-3 py-1 rounded-full border shadow-sm cursor-pointer select-none">
+              <input type="checkbox" class="payMethod ml-1" value="M-Wallet"> M-Wallet
+            </label>
+          </div>
+        </div>
+
+        <button id="registerBtn" class="w-full bg-red-600 text-white py-4 rounded-2xl font-black text-lg hover:shadow-lg transition transform active:scale-95">
+          تسجيل وإرسال الوصل
+        </button>
+
+        <!-- Wallet -->
+        <div class="mt-2 bg-white border rounded-3xl p-4">
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <div class="text-sm font-black text-gray-800">
+              <i class="fas fa-wallet ml-2 text-gray-300"></i> محفظة السائق
+            </div>
+            <span class="text-xs px-3 py-1 rounded-full border bg-gray-50 text-gray-600" id="walletPill">—</span>
+          </div>
+
+          <input id="walletPhone" class="w-full border-2 border-gray-100 p-3 rounded-xl ring-focus text-left" dir="ltr"
+                 placeholder="رقم هاتف السائق..."/>
+
+          <div class="flex gap-2 mt-2">
+            <button id="walletCheckBtn" class="w-full bg-gray-900 text-white py-3 rounded-xl font-black text-sm hover:opacity-90 transition">
+              <i class="fas fa-magnifying-glass ml-1"></i> عرض الحالة
+            </button>
+            <button id="walletSendReceiptBtn" class="w-full bg-green-600 text-white py-3 rounded-xl font-black text-sm hover:bg-green-700 transition">
+              <i class="fab fa-whatsapp ml-1"></i> إرسال الوصل
+            </button>
+          </div>
+
+          <p class="text-[11px] text-gray-400 mt-2">
+            * التفعيل كيديرو Admin بعد ما يشوف الوصل فالواتساب.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- CUSTOMER -->
+    <section class="lg:col-span-2">
+      <div class="flex items-center justify-between mb-6">
+        <h3 class="text-2xl font-black flex items-center gap-2">
+          <i class="fas fa-road text-gray-300"></i>
+          السائقون (جدد + قدامى)
+        </h3>
+        <span class="text-sm bg-green-100 text-green-700 px-3 py-1 rounded-full animate-pulse">مزامنة</span>
+      </div>
+
+      <!-- Filters -->
+      <div class="bg-white border border-gray-100 rounded-3xl p-4 soft-shadow mb-4">
+        <div class="grid md:grid-cols-4 gap-3">
+          <div>
+            <label class="text-xs font-black text-gray-500">فلتر مدينة</label>
+            <input id="filterCity" list="citiesList" class="w-full border-2 border-gray-100 p-3 rounded-xl ring-focus" placeholder="مثال: Casablanca">
+          </div>
+          <div>
+            <label class="text-xs font-black text-gray-500">فلتر حي</label>
+            <input id="filterArea" class="w-full border-2 border-gray-100 p-3 rounded-xl ring-focus" placeholder="المعاريف...">
+          </div>
+          <div>
+            <label class="text-xs font-black text-gray-500">نوع المركبة</label>
+            <select id="filterVehicle" class="w-full border-2 border-gray-100 p-3 rounded-xl ring-focus">
+              <option value="">الكل</option>
+              <option value="سيارة">سيارة</option>
+              <option value="دراجة">دراجة</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-xs font-black text-gray-500">ترتيب</label>
+            <select id="sortBy" class="w-full border-2 border-gray-100 p-3 rounded-xl ring-focus">
+              <option value="new">الأحدث</option>
+              <option value="old">الأقدم</option>
+              <option value="active">المفعّلين أولا</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 mt-3">
+          <div class="flex gap-2 flex-wrap">
+            <span class="pill bg-gray-50 text-gray-700" id="countPill">—</span>
+            <span class="pill bg-gray-50 text-gray-700" id="updatedPill">—</span>
+          </div>
+          <button id="refreshBtn" class="px-4 py-2 rounded-2xl border font-black hover:bg-gray-50">
+            تحديث <i class="fas fa-rotate mr-1"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Map -->
+      <div class="bg-white border border-gray-100 rounded-3xl p-4 soft-shadow mb-4">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <div>
+            <div class="font-black">الخريطة</div>
+            <div class="text-xs text-gray-500">كيبان موقع السائق إذا فعّلو (اختياري)</div>
+          </div>
+          <div class="flex gap-2">
+            <button id="myLocBtn" class="px-4 py-2 rounded-2xl border font-black hover:bg-gray-50">
+              موقعي <i class="fas fa-location-crosshairs mr-1"></i>
+            </button>
+            <button id="mapFullBtn" class="px-4 py-2 rounded-2xl border font-black hover:bg-gray-50">
+              تكبير <i class="fas fa-expand mr-1"></i>
+            </button>
+          </div>
+        </div>
+
+        <div id="mapWrap" class="map-wrap">
+          <div class="map-full-topbar">
+            <div class="font-black">الخريطة (Fullscreen)</div>
+            <button id="mapExitBtn" class="px-4 py-2 rounded-2xl border font-black hover:bg-gray-50">
+              خروج <i class="fas fa-compress mr-1"></i>
+            </button>
+          </div>
+
+          <div class="map-fab">
+            <button id="mapClearBtn" class="fab-btn secondary">Clear</button>
+            <button id="mapExitFabBtn" class="fab-btn hidden">Exit</button>
+          </div>
+
+          <div id="map"></div>
+        </div>
+      </div>
+
+      <!-- Feed -->
+      <div id="driversFeed" class="grid md:grid-cols-2 gap-4"></div>
+    </section>
+  </main>
+
+  <!-- FOOTER -->
+  <footer class="border-t bg-white">
+    <div class="container mx-auto px-4 py-6 flex flex-col sm:flex-row items-center justify-between gap-3">
+      <div class="text-sm text-gray-500">© TAWSILA.ma</div>
+      <div class="flex gap-2">
+        <a id="footWa" class="px-4 py-2 rounded-2xl border font-black hover:bg-gray-50" target="_blank">
+          WhatsApp <i class="fab fa-whatsapp mr-1"></i>
+        </a>
+        <button id="switchRoleBtn" class="px-4 py-2 rounded-2xl border font-black hover:bg-gray-50">
+          تبديل الدور <i class="fas fa-shuffle mr-1"></i>
+        </button>
+      </div>
+    </div>
+  </footer>
+
+  <datalist id="citiesList"></datalist>
+
+  <script>
+    /********************
+     * ✅ SETTINGS (بدّل غير هادو)
+     ********************/
+    const REMOTE_API_URL = "https://script.google.com/macros/s/AKfycbzxOQEMtzhcsqeLNTTn63-m_tprVpHsTwVdVQAKKfR_fzlRn2sgVpa4_52O4LaLS_Bd/exec"; // <-- رابطك /exec
+
+    const ADMIN_PASSWORD = "Simo.simo";             // اختياري
+    const PLATFORM_WHATSAPP_NUMBER = "212617139424";// اختياري (رقم الإدارة)
+
+    const SUB_PRICE_DH = 300;
+    const SUB_DAYS = 7;
+    const SUB_MS = SUB_DAYS * 24 * 60 * 60 * 1000;
+
+    const CIH_ACCOUNT = "MA64 2306 2154 2515 0211 0111 0086";
+    const CASHPLUS_RIB = "835780030017579535812158";
+
+    const SOCIAL_LINKS = {
+      whatsapp: "https://wa.me/" + PLATFORM_WHATSAPP_NUMBER,
+      facebook: "https://www.facebook.com/share/1APLprEUQc/",
+      instagram: "https://www.instagram.com/tawsila.ma5?igsh=OWVqbDVtdHMzbHA="
+    };
+
+    /********************
+     * Local Keys
+     ********************/
+    const STORAGE_KEY = "tawsila_remote_cache_v1";
+    const ROLE_KEY    = "tawsila_role_v1";
+    const ADMIN_AUTH  = "tawsila_admin_authed_v1";
+
+    /********************
+     * Helpers
+     ********************/
+    const $ = (id)=>document.getElementById(id);
+
+    function nowMs(){ return Date.now(); }
+    function fmtDate(ms){
+      if(!ms) return "—";
+      try{
+        const d = new Date(Number(ms));
+        return d.toLocaleString("fr-MA");
+      }catch(_){ return String(ms); }
+    }
+    function escapeHtml(s){
+      return String(s??"").replace(/[&<>"']/g, m=>({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;" }[m]));
+    }
+    function normalizePhone(p){
+      return String(p||"").replace(/\s+/g,"").trim();
+    }
+    function badge(status){
+      if(status === "active") return `<span class="pill bg-green-100 text-green-700 border-green-200">مفعّل</span>`;
+      if(status === "pending") return `<span class="pill bg-yellow-100 text-yellow-800 border-yellow-200">بانتظار الوصل</span>`;
+      if(status === "expired") return `<span class="pill bg-red-100 text-red-700 border-red-200">منتهي</span>`;
+      return `<span class="pill bg-gray-100 text-gray-700">—</span>`;
+    }
+
+    /********************
+     * Base64URL (Unicode safe)
+     ********************/
+    function base64UrlEncodeUnicode(str){
+      const utf8 = new TextEncoder().encode(str);
+      let binary = "";
+      utf8.forEach(b => binary += String.fromCharCode(b));
+      const b64 = btoa(binary);
+      return b64.replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+    }
+
+    /********************
+     * JSONP request (for GitHub Pages CORS)
+     ********************/
+    function jsonp(url){
+      return new Promise((resolve, reject)=>{
+        const cbName = "cb_" + Date.now() + "_" + Math.floor(Math.random()*1e6);
+        const script = document.createElement("script");
+        const timeout = setTimeout(()=>{
+          cleanup();
+          reject(new Error("JSONP timeout"));
+        }, 15000);
+
+        function cleanup(){
+          clearTimeout(timeout);
+          if(script && script.parentNode) script.parentNode.removeChild(script);
+          try{ delete window[cbName]; }catch(_){}
+        }
+
+        window[cbName] = (data)=>{
+          cleanup();
+          resolve(data);
+        };
+
+        const sep = url.includes("?") ? "&" : "?";
+        script.src = url + sep + "callback=" + cbName;
+        script.onerror = ()=>{
+          cleanup();
+          reject(new Error("JSONP error"));
+        };
+        document.body.appendChild(script);
+      });
+    }
+
+    async function api(action, params = {}, payloadObj = null){
+      if(!REMOTE_API_URL || REMOTE_API_URL.includes("PASTE_YOUR")){
+        throw new Error("REMOTE_API_URL not set");
+      }
+      const u = new URL(REMOTE_API_URL);
+      u.searchParams.set("action", action);
+
+      Object.entries(params||{}).forEach(([k,v])=>{
+        if(v === undefined || v === null || v === "") return;
+        u.searchParams.set(k, String(v));
+      });
+
+      if(payloadObj){
+        const payload = base64UrlEncodeUnicode(JSON.stringify(payloadObj));
+        u.searchParams.set("payload", payload);
+      }
+
+      return await jsonp(u.toString());
+    }
+
+    /********************
+     * Remote cache
+     ********************/
+    let state = {
+      drivers: [],
+      updatedAt: 0,
+      myLoc: null,
+      map: null,
+      markers: [],
+      selectedDriverId: null,
+      adminTab: "all"
+    };
+
+    function loadCache(){
+      try{
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if(!raw) return;
+        const obj = JSON.parse(raw);
+        if(obj && Array.isArray(obj.drivers)){
+          state.drivers = obj.drivers;
+          state.updatedAt = Number(obj.updatedAt||0);
+        }
+      }catch(_){}
+    }
+
+    function saveCache(){
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        drivers: state.drivers,
+        updatedAt: state.updatedAt
+      }));
+    }
+
+    async function refreshRemote(){
+      const res = await api("list");
+      if(!res || !res.ok) throw new Error(res?.error || "API error");
+      state.drivers = res.drivers || [];
+      state.updatedAt = Number(res.updatedAt||0);
+      saveCache();
+      renderFeed();
+      renderAdminIfOpen();
+      updatePills();
+    }
+
+    function updatePills(){
+      $("countPill").textContent = "عدد السائقين: " + (state.drivers?.length || 0);
+      $("updatedPill").textContent = "آخر تحديث: " + (state.updatedAt ? fmtDate(state.updatedAt) : "—");
+    }
+
+    /********************
+     * City list (simple)
+     ********************/
+    const MOROCCO_CITIES = [
+      "Casablanca","Rabat","Salé","Marrakech","Fès","Tanger","Agadir","Meknès",
+      "Oujda","Kénitra","Tétouan","Safi","El Jadida","Nador","Khouribga","Beni Mellal",
+      "Taza","Settat","Mohammedia","Laâyoune","Dakhla","Errachidia","Guelmim","Ouarzazate",
+      "Taroudant","Khemisset","Berrechid","Larache","Sidi Slimane","Taourirt","Ouezzane"
+    ];
+
+    function fillCities(){
+      const dl = $("citiesList");
+      dl.innerHTML = MOROCCO_CITIES.map(c=>`<option value="${escapeHtml(c)}"></option>`).join("");
+    }
+
+    /********************
+     * Area autocomplete via Nominatim (OpenStreetMap)
+     ********************/
+    let areaTimer = null;
+    async function areaSuggest(q, city){
+      const qq = (q||"").trim();
+      if(qq.length < 3) return [];
+      const query = city ? `${qq}, ${city}, Morocco` : `${qq}, Morocco`;
+      const url = new URL("https://nominatim.openstreetmap.org/search");
+      url.searchParams.set("format","json");
+      url.searchParams.set("limit","6");
+      url.searchParams.set("q", query);
+      // polite (works in browsers)
+      const res = await fetch(url.toString(), { headers: { "Accept":"application/json" } });
+      const data = await res.json();
+      return (data||[]).map(x=>({
+        title: x.display_name,
+        lat: Number(x.lat),
+        lon: Number(x.lon)
+      }));
+    }
+
+    function bindAreaAutocomplete(inputId, listId, onPick){
+      const input = $(inputId);
+      const list = $(listId);
+
+      input.addEventListener("input", ()=>{
+        clearTimeout(areaTimer);
+        const city = $("driverCityInput")?.value || "";
+        areaTimer = setTimeout(async ()=>{
+          try{
+            const items = await areaSuggest(input.value, city);
+            if(!items.length){
+              list.style.display = "none";
+              list.innerHTML = "";
+              return;
+            }
+            list.innerHTML = items.map(it=>`
+              <div class="auto-item" data-lat="${it.lat}" data-lon="${it.lon}" data-title="${escapeHtml(it.title)}">
+                <b>${escapeHtml(it.title.split(",")[0] || it.title)}</b>
+                <span>${escapeHtml(it.title)}</span>
+              </div>
+            `).join("");
+            list.style.display = "block";
+
+            Array.from(list.querySelectorAll(".auto-item")).forEach(el=>{
+              el.addEventListener("click", ()=>{
+                input.value = el.getAttribute("data-title") || "";
+                list.style.display = "none";
+                list.innerHTML = "";
+                onPick && onPick({
+                  title: input.value,
+                  lat: Number(el.getAttribute("data-lat")),
+                  lon: Number(el.getAttribute("data-lon"))
+                });
+              });
+            });
+
+          }catch(_){
+            list.style.display = "none";
+            list.innerHTML = "";
+          }
+        }, 350);
+      });
+
+      document.addEventListener("click", (e)=>{
+        if(!list.contains(e.target) && e.target !== input){
+          list.style.display = "none";
+        }
+      });
+    }
+
+    /********************
+     * Roles
+     ********************/
+    function getRole(){
+      return localStorage.getItem(ROLE_KEY) || "";
+    }
+    function setRole(r){
+      localStorage.setItem(ROLE_KEY, r);
+    }
+
+    function openRoleModal(){
+      $("roleModal").classList.remove("hidden");
+      $("roleModal").classList.add("flex");
+    }
+    function closeRoleModal(){
+      $("roleModal").classList.add("hidden");
+      $("roleModal").classList.remove("flex");
+    }
+
+    /********************
+     * Driver status
+     ********************/
+    function driverStatus(d){
+      const exp = Number(d.subExpiresAt||0);
+      const rs = String(d.receiptStatus||"").toLowerCase();
+      if(exp && exp > nowMs()) return "active";
+      if(rs === "pending") return "pending";
+      return "expired";
+    }
+
+    function remainingText(d){
+      const exp = Number(d.subExpiresAt||0);
+      if(!exp) return "—";
+      const diff = exp - nowMs();
+      if(diff <= 0) return "منتهي";
+      const days = Math.floor(diff / (24*60*60*1000));
+      const hrs  = Math.floor((diff % (24*60*60*1000)) / (60*60*1000));
+      return `${days} يوم ${hrs} س`;
+    }
+
+    /********************
+     * Render feed (customers see all)
+     ********************/
+    function renderFeed(){
+      const city = ($("filterCity").value||"").trim().toLowerCase();
+      const area = ($("filterArea").value||"").trim().toLowerCase();
+      const veh  = ($("filterVehicle").value||"").trim();
+      const sortBy = $("sortBy").value;
+
+      let arr = [...(state.drivers||[])];
+
+      // filters
+      if(city){
+        arr = arr.filter(d=> String(d.city||"").toLowerCase().includes(city));
+      }
+      if(area){
+        arr = arr.filter(d=> String(d.area||"").toLowerCase().includes(area));
+      }
+      if(veh){
+        arr = arr.filter(d=> String(d.vehicle||"") === veh);
+      }
+
+      // sort
+      arr.sort((a,b)=>{
+        const aCreated = Number(a.createdAt||0);
+        const bCreated = Number(b.createdAt||0);
+        if(sortBy === "old") return aCreated - bCreated;
+        if(sortBy === "active"){
+          const as = driverStatus(a)==="active" ? 0 : 1;
+          const bs = driverStatus(b)==="active" ? 0 : 1;
+          if(as !== bs) return as - bs;
+          return bCreated - aCreated;
+        }
+        return bCreated - aCreated; // new
+      });
+
+      const feed = $("driversFeed");
+      if(!arr.length){
+        feed.innerHTML = `
+          <div class="md:col-span-2 bg-white border rounded-3xl p-6 text-center text-gray-500">
+            ما كاين حتى سائق حاليا. جرّب "تحديث" ولا سجّل أول سائق.
+          </div>
+        `;
+        return;
+      }
+
+      feed.innerHTML = arr.map(d=>{
+        const st = driverStatus(d);
+        const pay = Array.isArray(d.pay) ? d.pay : [];
+        const phone = normalizePhone(d.phone || d.id || "");
+        const waLink = phone ? `https://wa.me/${phone.replace(/^0/,"212")}` : "#";
+        const telLink = phone ? `tel:${phone}` : "#";
+
+        return `
+          <div class="bg-white border border-gray-100 rounded-3xl p-4 soft-shadow">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="font-black text-lg">${escapeHtml(d.name||"سائق")}</div>
+                <div class="text-xs text-gray-500 mt-1">
+                  <i class="fas fa-location-dot ml-1"></i>
+                  ${escapeHtml(d.city||"—")} — ${escapeHtml((d.area||"").split(",")[0] || d.area || "—")}
+                </div>
+              </div>
+              <div class="flex flex-col items-end gap-2">
+                ${badge(st)}
+                <span class="pill bg-gray-50 text-gray-700">${escapeHtml(d.vehicle||"—")}</span>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap gap-2 mt-3">
+              ${(pay||[]).slice(0,4).map(p=>`<span class="pill bg-gray-50 text-gray-700">${escapeHtml(p)}</span>`).join("")}
+              ${(!pay || !pay.length) ? `<span class="pill bg-gray-50 text-gray-400">Pay: —</span>` : ``}
+            </div>
+
+            <div class="flex items-center justify-between gap-2 mt-4">
+              <div class="text-xs text-gray-500">
+                <i class="fas fa-hourglass-half ml-1"></i>
+                متبقي: <b class="text-gray-700">${escapeHtml(remainingText(d))}</b>
+              </div>
+
+              <div class="flex gap-2">
+                <button class="px-3 py-2 rounded-2xl border font-black hover:bg-gray-50" title="Show on map"
+                        onclick="showDriverOnMap('${escapeHtml(d.id)}')">
+                  <i class="fas fa-map-location-dot"></i>
+                </button>
+
+                <a class="px-3 py-2 rounded-2xl border font-black hover:bg-gray-50" title="Call"
+                   href="${telLink}">
+                  <i class="fas fa-phone"></i>
+                </a>
+
+                <a class="px-3 py-2 rounded-2xl border font-black hover:bg-gray-50" title="WhatsApp"
+                   target="_blank" href="${waLink}">
+                  <i class="fab fa-whatsapp"></i>
+                </a>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    /********************
+     * Map
+     ********************/
+    function initMap(){
+      state.map = L.map("map").setView([33.5731, -7.5898], 6);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19,
+        attribution: "&copy; OpenStreetMap"
+      }).addTo(state.map);
+    }
+
+    function clearMarkers(){
+      state.markers.forEach(m=>state.map.removeLayer(m));
+      state.markers = [];
+      state.selectedDriverId = null;
+    }
+
+    window.showDriverOnMap = function(id){
+      const d = (state.drivers||[]).find(x=>String(x.id)===String(id));
+      if(!d) return;
+      const lat = Number(d.lat);
+      const lon = Number(d.lon);
+      if(!isFinite(lat) || !isFinite(lon)){
+        toast("هذا السائق ما فعّلش الموقع.");
+        return;
+      }
+      clearMarkers();
+      const m = L.marker([lat,lon]).addTo(state.map).bindPopup(`<b>${escapeHtml(d.name||"سائق")}</b><br>${escapeHtml(d.city||"")}`);
+      state.markers.push(m);
+      state.map.setView([lat,lon], 14);
+      m.openPopup();
+    }
+
+    async function locateMe(){
+      return new Promise((resolve, reject)=>{
+        if(!navigator.geolocation) return reject(new Error("No geolocation"));
+        navigator.geolocation.getCurrentPosition(pos=>{
+          resolve({ lat: pos.coords.latitude, lon: pos.coords.longitude });
+        }, err=>reject(err), { enableHighAccuracy:true, timeout:12000 });
+      });
+    }
+
+    async function setMyLocationOnMap(){
+      try{
+        const loc = await locateMe();
+        state.myLoc = loc;
+        const m = L.circleMarker([loc.lat, loc.lon], { radius:8 }).addTo(state.map).bindPopup("موقعي");
+        state.markers.push(m);
+        state.map.setView([loc.lat, loc.lon], 14);
+        m.openPopup();
+      }catch(_){
+        toast("ما قدرناش نجيبوا الموقع. فعل GPS.");
+      }
+    }
+
+    /********************
+     * Toast / Note
+     ********************/
+    function noteOk(msg){
+      const n = $("formNote");
+      n.className = "mb-4 text-sm p-3 rounded-2xl border border-green-200 bg-green-50 text-green-800";
+      n.textContent = msg;
+      n.classList.remove("hidden");
+      setTimeout(()=>n.classList.add("hidden"), 6000);
+    }
+    function noteErr(msg){
+      const n = $("formNote");
+      n.className = "mb-4 text-sm p-3 rounded-2xl border border-red-200 bg-red-50 text-red-700";
+      n.textContent = msg;
+      n.classList.remove("hidden");
+      setTimeout(()=>n.classList.add("hidden"), 7000);
+    }
+    function toast(msg){
+      noteErr(msg);
+    }
+
+    /********************
+     * Validation
+     ********************/
+    function setErr(id, msg){
+      const el = $(id);
+      if(!el) return;
+      if(msg){
+        el.textContent = msg;
+        el.classList.remove("hidden");
+      } else {
+        el.textContent = "";
+        el.classList.add("hidden");
+      }
+    }
+
+    function validateDriverForm(){
+      const name = $("driverName").value.trim();
+      const city = $("driverCityInput").value.trim();
+      const area = $("driverAreaInput").value.trim();
+      const phone= normalizePhone($("driverPhone").value);
+      const cin  = $("driverCIN").value.trim();
+
+      let ok = true;
+      setErr("nameErr","");
+      setErr("cityErr","");
+      setErr("areaErr","");
+      setErr("phoneErr","");
+      setErr("cinErr","");
+
+      if(name.length < 3){ setErr("nameErr","دخل اسم صحيح"); ok=false; }
+      if(city.length < 2){ setErr("cityErr","دخل المدينة"); ok=false; }
+      if(area.length < 2){ setErr("areaErr","دخل الحي/الشارع"); ok=false; }
+      if(phone.length < 8){ setErr("phoneErr","دخل رقم صحيح"); ok=false; }
+      if(cin.length < 4){ setErr("cinErr","دخل CIN صحيح"); ok=false; }
+
+      return ok;
+    }
+
+    function selectedPayMethods(){
+      return Array.from(document.querySelectorAll(".payMethod:checked")).map(x=>x.value);
+    }
+
+    /********************
+     * WhatsApp Message
+     ********************/
+    function waAdminLink(text){
+      const url = new URL("https://wa.me/" + PLATFORM_WHATSAPP_NUMBER);
+      url.searchParams.set("text", text);
+      return url.toString();
+    }
+
+    function openReceiptWhatsApp(driver){
+      const msg =
+`سلام Admin TAWSILA.ma 👋
+بغيت نفعل الاشتراك ديالي ✅
+
+الاسم: ${driver.name}
+الهاتف: ${driver.phone}
+CIN: ${driver.cin}
+المدينة: ${driver.city}
+الحي: ${driver.area}
+المركبة: ${driver.vehicle}
+
+الثمن: ${SUB_PRICE_DH} درهم / ${SUB_DAYS} أيام
+CIH: ${CIH_ACCOUNT}
+CashPlus: ${CASHPLUS_RIB}
+
+(رسل لي الوصل هنا باش تفعّلو ليا)`;
+      window.open(waAdminLink(msg), "_blank");
+    }
+
+    /********************
+     * Register driver -> Remote upsert
+     ********************/
+    let driverDraftLoc = null;
+
+    async function registerDriver(){
+      if(!validateDriverForm()) return;
+
+      const driver = {
+        id: normalizePhone($("driverPhone").value),
+        name: $("driverName").value.trim(),
+        vehicle: $("vehicleType").value,
+        phone: normalizePhone($("driverPhone").value),
+        city: $("driverCityInput").value.trim(),
+        area: $("driverAreaInput").value.trim(),
+        pay: selectedPayMethods(),
+        cin: $("driverCIN").value.trim().toUpperCase(),
+        lat: driverDraftLoc?.lat,
+        lon: driverDraftLoc?.lon,
+        receiptStatus: "pending",
+        receiptSubmittedAt: nowMs(),
+        subExpiresAt: 0
+      };
+
+      try{
+        const res = await api("upsert", {}, driver);
+        if(!res || !res.ok) throw new Error(res?.error || "API error");
+        noteOk("تسجلتي ✅ دابا غادي يتحل WhatsApp باش ترسل الوصل للإدارة.");
+        await refreshRemote();
+        openReceiptWhatsApp(driver);
+      }catch(err){
+        noteErr("مشكل فالتسجيل: " + (err.message||err));
+      }
+    }
+
+    /********************
+     * Wallet check
+     ********************/
+    async function walletCheck(){
+      const phone = normalizePhone($("walletPhone").value);
+      if(!phone){ toast("دخل رقم الهاتف."); return; }
+
+      try{
+        // faster: get by id
+        const res = await api("get", { id: phone });
+        if(!res || !res.ok) throw new Error(res?.error || "API error");
+        const d = res.driver;
+        if(!d){
+          $("walletPill").textContent = "ما لقايناهش";
+          toast("ما لقايناش هاد السائق. تأكد من الرقم.");
+          return;
+        }
+        const st = driverStatus(d);
+        const pill = st === "active" ? "مفعّل ✅" : (st === "pending" ? "Pending ⏳" : "منتهي ❌");
+        $("walletPill").textContent = pill;
+        if(st !== "active"){
+          $("driverLockOverlay").classList.add("show");
+        } else {
+          $("driverLockOverlay").classList.remove("show");
+        }
+        noteOk(`الحالة: ${pill} — متبقي: ${remainingText(d)}`);
+      }catch(err){
+        noteErr("مشكل فالمحفظة: " + (err.message||err));
+      }
+    }
+
+    /********************
+     * Admin
+     ********************/
+    function adminAuthed(){
+      return localStorage.getItem(ADMIN_AUTH) === "1";
+    }
+    function setAdminAuthed(v){
+      localStorage.setItem(ADMIN_AUTH, v ? "1" : "0");
+    }
+
+    function openAdmin(){
+      $("adminModal").classList.remove("hidden");
+      $("adminModal").classList.add("flex");
+      if(adminAuthed()){
+        $("adminLoginBox").classList.add("hidden");
+        $("adminPanel").classList.remove("hidden");
+        renderAdmin();
+      }else{
+        $("adminLoginBox").classList.remove("hidden");
+        $("adminPanel").classList.add("hidden");
+      }
+    }
+    function closeAdmin(){
+      $("adminModal").classList.add("hidden");
+      $("adminModal").classList.remove("flex");
+    }
+
+    function renderAdminIfOpen(){
+      if(!$("adminModal").classList.contains("hidden") && adminAuthed()){
+        renderAdmin();
+      }
+    }
+
+    function renderAdmin(){
+      const drivers = state.drivers || [];
+      const total = drivers.length;
+      const active = drivers.filter(d=>driverStatus(d)==="active").length;
+      const pending = drivers.filter(d=>String(d.receiptStatus||"").toLowerCase()==="pending").length;
+
+      $("kpiTotal").textContent = total;
+      $("kpiActive").textContent = active;
+      $("kpiPending").textContent = pending;
+
+      const tab = state.adminTab || "all";
+      let arr = [...drivers];
+
+      if(tab === "pending"){
+        arr = arr.filter(d=>String(d.receiptStatus||"").toLowerCase()==="pending");
+      }else if(tab === "active"){
+        arr = arr.filter(d=>driverStatus(d)==="active");
+      }else if(tab === "expired"){
+        arr = arr.filter(d=>driverStatus(d)==="expired");
+      }
+
+      // newest first
+      arr.sort((a,b)=>Number(b.createdAt||0)-Number(a.createdAt||0));
+
+      $("adminRows").innerHTML = arr.map(d=>{
+        const st = driverStatus(d);
+        const exp = Number(d.subExpiresAt||0);
+        const id = String(d.id||"");
+        const phone = normalizePhone(d.phone||id);
+
+        return `
+          <tr>
+            <td>
+              <div class="font-black">${escapeHtml(d.name||"—")}</div>
+              <div class="text-[11px] text-gray-500">ID: <span class="mono">${escapeHtml(id)}</span></div>
+              <div class="text-[11px] text-gray-500">Created: ${fmtDate(d.createdAt)}</div>
+            </td>
+            <td class="mono">${escapeHtml(phone||"—")}</td>
+            <td class="mono">${escapeHtml(d.cin||"—")}</td>
+            <td>
+              <div class="font-black">${escapeHtml(d.city||"—")}</div>
+              <div class="text-[11px] text-gray-500">${escapeHtml(d.area||"—")}</div>
+            </td>
+            <td>${escapeHtml(d.vehicle||"—")}</td>
+            <td>
+              ${badge(st)}
+              <div class="text-[11px] text-gray-500 mt-1">Receipt: <b>${escapeHtml(d.receiptStatus||"—")}</b></div>
+            </td>
+            <td>
+              <div class="text-[11px]">Expire: <b>${fmtDate(exp)}</b></div>
+              <div class="text-[11px] text-gray-500">Remaining: ${escapeHtml(remainingText(d))}</div>
+            </td>
+            <td>
+              <div class="flex flex-wrap gap-2">
+                <button class="px-3 py-2 rounded-2xl bg-green-600 text-white font-black hover:bg-green-700"
+                        onclick="adminActivate7('${escapeHtml(id)}')">
+                  تفعيل 7 أيام
+                </button>
+                <button class="px-3 py-2 rounded-2xl border font-black hover:bg-gray-50"
+                        onclick="adminMarkPending('${escapeHtml(id)}')">
+                  Pending
+                </button>
+                <button class="px-3 py-2 rounded-2xl border font-black hover:bg-gray-50"
+                        onclick="adminDelete('${escapeHtml(id)}')">
+                  حذف
+                </button>
+              </div>
+
+              <div class="mt-2">
+                <a class="text-[11px] font-black text-green-700" target="_blank"
+                   href="${waAdminLink(`سائق: ${d.name}\nهاتف: ${phone}\nCIN: ${d.cin}\nالمدينة: ${d.city}\nالحي: ${d.area}\n\n(هنا نراجع الوصل)`) }">
+                  فتح واتساب (مراجعة)
+                </a>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    window.adminActivate7 = async function(id){
+      try{
+        const exp = nowMs() + SUB_MS;
+        const payload = {
+          ids: [String(id)],
+          patch: {
+            subExpiresAt: exp,
+            receiptStatus: "approved",
+            receiptSubmittedAt: nowMs()
+          }
+        };
+        const res = await api("bulk_patch", {}, payload);
+        if(!res || !res.ok) throw new Error(res?.error || "API error");
+        noteOk("تم التفعيل 7 أيام ✅");
+        await refreshRemote();
+      }catch(err){
+        noteErr("خطأ فالتفعيل: " + (err.message||err));
+      }
+    }
+
+    window.adminMarkPending = async function(id){
+      try{
+        const payload = {
+          ids: [String(id)],
+          patch: { receiptStatus: "pending", receiptSubmittedAt: nowMs() }
+        };
+        const res = await api("bulk_patch", {}, payload);
+        if(!res || !res.ok) throw new Error(res?.error || "API error");
+        noteOk("تمت إعادة الحالة Pending ✅");
+        await refreshRemote();
+      }catch(err){
+        noteErr("خطأ: " + (err.message||err));
+      }
+    }
+
+    window.adminDelete = async function(id){
+      if(!confirm("متأكد باغي تحذف هاد السائق؟")) return;
+      try{
+        const res = await api("delete", {}, { ids: [String(id)] });
+        if(!res || !res.ok) throw new Error(res?.error || "API error");
+        noteOk("تحذف ✅");
+        await refreshRemote();
+      }catch(err){
+        noteErr("خطأ فالحذف: " + (err.message||err));
+      }
+    }
+
+    /********************
+     * Bindings
+     ********************/
+    function bindUI(){
+      // socials
+      $("navInstagram").href = SOCIAL_LINKS.instagram;
+      $("navFacebook").href  = SOCIAL_LINKS.facebook;
+      $("footWa").href       = SOCIAL_LINKS.whatsapp;
+
+      // role modal
+      $("pickCustomer").addEventListener("click", ()=>{
+        setRole("customer"); closeRoleModal();
+        noteOk("مرحبا زبون 👋");
+      });
+      $("pickDriver").addEventListener("click", ()=>{
+        setRole("driver"); closeRoleModal();
+        noteOk("مرحبا سائق 👋");
+      });
+      $("switchRoleBtn").addEventListener("click", ()=>{
+        localStorage.removeItem(ROLE_KEY);
+        openRoleModal();
+      });
+
+      // register
+      $("registerBtn").addEventListener("click", registerDriver);
+
+      // driver location button
+      $("driverLocBtn").addEventListener("click", async ()=>{
+        try{
+          const loc = await locateMe();
+          driverDraftLoc = loc;
+          $("driverLocText").textContent = `تم حفظ الموقع ✅ (${loc.lat.toFixed(5)}, ${loc.lon.toFixed(5)})`;
+          noteOk("تم أخذ الموقع ✅");
+        }catch(_){
+          toast("ما قدرناش نجيبوا الموقع. فعل GPS.");
+        }
+      });
+
+      // lock overlay action
+      $("lockRechargeBtn").addEventListener("click", ()=>{
+        const driver = {
+          name: $("driverName").value.trim() || "سائق",
+          phone: normalizePhone($("driverPhone").value) || normalizePhone($("walletPhone").value) || "",
+          cin: $("driverCIN").value.trim().toUpperCase() || "—",
+          city: $("driverCityInput").value.trim() || "—",
+          area: $("driverAreaInput").value.trim() || "—",
+          vehicle: $("vehicleType").value || "—"
+        };
+        openReceiptWhatsApp(driver);
+      });
+
+      // wallet
+      $("walletCheckBtn").addEventListener("click", walletCheck);
+      $("walletSendReceiptBtn").addEventListener("click", ()=>{
+        const phone = normalizePhone($("walletPhone").value) || normalizePhone($("driverPhone").value);
+        const d = (state.drivers||[]).find(x=>String(x.id)===String(phone)) || null;
+        if(d) openReceiptWhatsApp(d);
+        else openReceiptWhatsApp({
+          name: $("driverName").value.trim() || "سائق",
+          phone: phone || "",
+          cin: $("driverCIN").value.trim().toUpperCase() || "—",
+          city: $("driverCityInput").value.trim() || "—",
+          area: $("driverAreaInput").value.trim() || "—",
+          vehicle: $("vehicleType").value || "—"
+        });
+      });
+
+      // feed controls
+      ["filterCity","filterArea","filterVehicle","sortBy"].forEach(id=>{
+        $(id).addEventListener("input", renderFeed);
+        $(id).addEventListener("change", renderFeed);
+      });
+      $("refreshBtn").addEventListener("click", refreshRemote);
+
+      // map controls
+      $("myLocBtn").addEventListener("click", async ()=>{
+        clearMarkers();
+        await setMyLocationOnMap();
+      });
+      $("mapClearBtn").addEventListener("click", clearMarkers);
+
+      // fullscreen map
+      $("mapFullBtn").addEventListener("click", ()=>{
+        const wrap = $("mapWrap");
+        wrap.classList.add("map-fullscreen");
+        $("mapExitFabBtn").classList.remove("hidden");
+        setTimeout(()=>state.map.invalidateSize(), 200);
+      });
+      $("mapExitFabBtn").addEventListener("click", ()=>{
+        const wrap = $("mapWrap");
+        wrap.classList.remove("map-fullscreen");
+        $("mapExitFabBtn").classList.add("hidden");
+        setTimeout(()=>state.map.invalidateSize(), 200);
+      });
+
+      // admin
+      $("adminBtn").addEventListener("click", openAdmin);
+      $("adminClose").addEventListener("click", closeAdmin);
+
+      $("adminLoginBtn").addEventListener("click", ()=>{
+        const pass = $("adminPass").value;
+        if(pass !== ADMIN_PASSWORD){
+          $("adminLoginErr").textContent = "كلمة السر غير صحيحة";
+          $("adminLoginErr").classList.remove("hidden");
+          return;
+        }
+        $("adminLoginErr").classList.add("hidden");
+        setAdminAuthed(true);
+        $("adminLoginBox").classList.add("hidden");
+        $("adminPanel").classList.remove("hidden");
+        renderAdmin();
+      });
+
+      $("adminLogoutBtn").addEventListener("click", ()=>{
+        setAdminAuthed(false);
+        $("adminLoginBox").classList.remove("hidden");
+        $("adminPanel").classList.add("hidden");
+      });
+
+      $("adminRefreshBtn").addEventListener("click", refreshRemote);
+
+      document.querySelectorAll(".adminTab").forEach(btn=>{
+        btn.addEventListener("click", ()=>{
+          state.adminTab = btn.getAttribute("data-tab") || "all";
+          document.querySelectorAll(".adminTab").forEach(b=>b.classList.remove("bg-gray-900","text-white"));
+          btn.classList.add("bg-gray-900","text-white");
+          renderAdmin();
+        });
+      });
+      // default tab highlight
+      const firstTab = document.querySelector('.adminTab[data-tab="all"]');
+      if(firstTab) firstTab.classList.add("bg-gray-900","text-white");
+    }
+
+    /********************
+     * Init
+     ********************/
+    async function init(){
+      fillCities();
+      initMap();
+      bindUI();
+
+      // area autocomplete binds
+      bindAreaAutocomplete("driverAreaInput", "driverAreaList", (picked)=>{
+        // save picked coords as driverDraftLoc (optional)
+        if(picked && isFinite(picked.lat) && isFinite(picked.lon)){
+          driverDraftLoc = { lat: picked.lat, lon: picked.lon };
+        }
+      });
+
+      // API pill
+      try{
+        const info = await api("info");
+        if(info && info.ok){
+          $("apiPill").textContent = "API: OK";
+          $("apiPill").classList.remove("hidden");
+        }else{
+          $("apiPill").textContent = "API: ERR";
+          $("apiPill").classList.remove("hidden");
+        }
+      }catch(_){
+        $("apiPill").textContent = "API: ERR (set URL)";
+        $("apiPill").classList.remove("hidden");
+      }
+
+      // load cached drivers first
+      loadCache();
+      renderFeed();
+      updatePills();
+
+      // show role picker once
+      if(!getRole()){
+        openRoleModal();
+      }
+
+      // fetch remote
+      try{
+        await refreshRemote();
+      }catch(err){
+        // keep cached
+        noteErr("ملاحظة: ما قدرناش نجبدو البيانات من Google Sheets. تأكد من REMOTE_API_URL.");
+      }
+    }
+
+    init();
+  </script>
+
+</body>
+</html>
